@@ -2,26 +2,31 @@
 
 Notable changes to WeatherXM Gateway Local are recorded here. This project is independently maintained and is not an official WeatherXM project.
 
-## [0.2.1b1] - 2026-12-09
+## [0.2.1] - 2026-12-09
 
-**This is a beta release intended for testing. Please report any problems before the stable release.**
+Stable release following successful testing of beta `v0.2.1b1`.
 
 ### Added
 
-- Added the Station battery voltage diagnostic sensor and Station battery low diagnostic binary sensor for WG1200 firmware 0.9.x.
-- Added battery readings from the existing local `/api/v1/observations` request to downloadable diagnostics.
+- Added the **Station battery voltage** diagnostic sensor and **Station battery low** diagnostic binary sensor for WG1200 firmware 0.9.x.
+- Added battery measurements from the existing local `/api/v1/observations` request to downloadable diagnostics.
+
+### Improved
+
+- Added independent validation for station battery voltage and low-battery status. Missing, null, invalid, stale, zero, and unsupported readings remain unavailable; the two measurements do not invalidate each other.
+- Added wind-direction regression coverage for valid 0° and nonzero values, and missing readings. The integration preserves values reported by the API; the firmware correction was made upstream by WeatherXM.
 
 ### Compatibility
 
-- Older firmware continues working; missing, null, invalid, stale, or unsupported battery readings remain unavailable.
-- Battery values use existing polling; no additional API requests were added.
+- Older firmware without battery fields remains supported, with the battery entities unavailable.
+- No additional API polling was introduced, and existing diagnostic entity defaults are unchanged.
 - Existing gateway device identifiers and entity unique IDs remain unchanged.
+- Voltage is displayed in volts; no battery percentage or remaining-life estimate is provided. Some WS1001 revisions may not report voltage.
 
-### Wind direction
+### Validation
 
-- Added regression coverage for valid 0° and nonzero wind directions and for missing readings.
-- The integration preserves reported valid directions and leaves missing directions unknown. The firmware correction originates from WeatherXM; this integration does not correct or substitute upstream readings.
-- The beta has not yet been validated in Home Assistant against a physical gateway.
+- Automated validation passed: 83 tests, Ruff checks, and Home Assistant hassfest.
+- Live testing passed with Home Assistant Core 2026.12.1, integration beta 0.2.1b1, WG1200 firmware 0.9.4-g68681d6, and API 1.0.0. The test observed 2.90 V, a Normal low-battery state, and 52° wind direction; the battery values matched the local API and the wind-direction sensor and native weather bearing agreed. Existing weather sensors and diagnostics continued updating, no excessive Activity entries were observed, and downloadable diagnostics were reviewed for redaction.
 
 ## [0.2.0] - 2026-11-03
 
