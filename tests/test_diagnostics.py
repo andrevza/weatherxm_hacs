@@ -103,6 +103,8 @@ def _entry(hass: HomeAssistant, gateway_key: str, rssi: int) -> MockConfigEntry:
         "wind_speed": 1.0,
         "wind_gust": 2.0,
         "wind_dir_deg": 0.0,
+        "battery_mv": 2900,
+        "battery_low": False,
         "precip_rate": 0.0,
         "precip_daily": 0.0,
         "precip_24h": 0.0,
@@ -140,6 +142,8 @@ async def test_config_and_device_diagnostics_are_redacted_and_serializable(
     assert "reception" not in output["available_fields"]["info"]["station"]["present"]
     assert "reception" not in output["available_fields"]["info"]["station"]["missing"]
     assert output["observations"]["wind_dir_deg"] == 0.0
+    assert output["observations"]["battery_mv"] == 2900
+    assert output["observations"]["battery_low"] is False
     assert output["integration"]["observation_freshness"] == "current"
     assert output["integration"]["weather_api"]["last_update_success"] is True
     for secret in (
@@ -193,8 +197,22 @@ async def test_diagnostics_remain_valid_with_failed_empty_coordinators(
     json.dumps(output)
     assert output["device"]["station_radio"] == {}
     assert output["available_fields"]["status"]["present"] == []
+    assert "battery_mv" in output["available_fields"]["observations"]["missing"]
+    assert "battery_mv" not in output["observations"]
     assert output["integration"]["observation_freshness"] == "unavailable"
     assert output["integration"]["weather_api"]["last_update_success"] is False
+
+
+async def test_diagnostics_preserve_explicit_null_battery_values(
+    hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    """Explicit null remains distinct from an omitted battery field."""
+    entry = _entry(hass, "NULL-BATTERY", -38)
+    entry.runtime_data.weather.data["battery_mv"] = None
+    entry.runtime_data.weather.data["battery_low"] = None
+    output = await async_get_config_entry_diagnostics(hass, entry)
+    assert output["observations"]["battery_mv"] is None
+    assert output["observations"]["battery_low"] is None
 
 
 async def test_diagnostics_are_isolated_between_gateways(

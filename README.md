@@ -8,7 +8,7 @@ This is an independent community project. It is not an official WeatherXM integr
 
 - WeatherXM WG1200 gateway running firmware with `/api/v1/info`, `/api/v1/observations`, and `/status` endpoints.
 - The API fields in firmware 0.8.34 and the inspected 0.8.39 source are handled, including `station.packet_reception`.
-- Firmware 0.8.34 is known to report an incorrect wind direction in some cases. The integration passes through the gateway's reported direction and cannot repair incorrect firmware readings. Accurate direction requires an upstream firmware fix. Valid 0° North values are retained.
+- Firmware 0.8.34 is known to report an incorrect wind direction in some cases. Firmware 0.9.x corrects the reported direction; the integration passes through validated values, including 0° North, without inventing a direction for missing readings.
 
 For best compatibility, keep the WG1200 on a current WeatherXM gateway firmware release that provides the local API endpoints above. Use the [WeatherXM WG1200 firmware flasher](https://flasher.weatherxm.com/wg1200) and select its WeatherXM gateway firmware mode. The flasher also offers standalone Meshtastic/MeshCore firmware modes, which replace the WeatherXM gateway application and are not compatible with this integration's local API. Check the release and flasher instructions before updating; this independent integration does not flash devices, and a newly published firmware build is not automatically verified by this project.
 
@@ -38,7 +38,7 @@ Use a reachable address from the Home Assistant host. Multiple gateway entries a
 
 Weather sensors include temperature, feels-like temperature, humidity, pressure, wind speed and gust, wind direction, rainfall rate, daily rainfall, rolling 24-hour rainfall, lifetime rainfall, UV index, and solar irradiance. Daily and rolling rainfall use measurement state semantics because their values can reset or decrease. Only lifetime rainfall uses `total_increasing`.
 
-Diagnostic entities are created when their source fields are available: packet reception, Wi-Fi signal and state, gateway firmware and API versions, paired station type, firmware and ID, station radio RSSI/SNR, latest observation time, and Wi-Fi/station connectivity.
+Diagnostic entities are created when their source fields are available: packet reception, Wi-Fi signal and state, gateway firmware and API versions, paired station type, firmware and ID, station radio RSSI/SNR, latest observation time, and Wi-Fi/station connectivity. Firmware 0.9.x also adds **Station battery voltage** and **Station battery low**, both enabled by default. They are separate readings: voltage can be unavailable while the warning flag is valid, and vice versa. Voltage is shown in volts, converted from millivolts; it is not converted to a battery percentage or estimated lifetime. Some WS1001 revisions do not report voltage. A missing or `null` value appears as unknown/unavailable, and firmware 0.8.x without these fields continues to work with both battery entities unavailable. Find them under **Settings → Devices & services → Entities** or on the gateway device page.
 
 The gateway device page includes the gateway's model, firmware, validated MAC address and serial identifier where the API supplies valid values. Its **Visit** link opens the local gateway web interface using the configured host and port (including VPN hostnames and IPv6); the reported Wi-Fi IP is only a fallback. If Zeroconf updates the configured address, the link is refreshed while the existing device and entity identities remain stable. Home Assistant's user-customized device name is preserved.
 
@@ -52,7 +52,7 @@ Gateway web access depends on Home Assistant being able to route to the configur
 
 The native weather entity exposes measured temperature, apparent temperature, humidity, pressure, wind speed, gust and bearing. It has no forecast. Its condition is **Unknown** by default because the gateway does not report cloud cover or an authoritative condition. To opt in, open the integration's **Options** and enable **Estimate weather condition from station readings**. The estimator reports `rainy` or `pouring` from rainfall rate, `windy` above 40 km/h, and `sunny` when irradiance is strong (at least 500 W/m², or at least 300 W/m² with UV index 6 or higher). Rain takes priority over wind, and wind takes priority over sun. UV only supports an irradiance reading; UV alone does not mean sunny. If none of those rules match, the condition remains Unknown. It never guesses `partlycloudy` or `clear-night`, since cloud cover is unavailable. These are local estimates, not conditions reported by WeatherXM, and the option does not change sensor readings or polling.
 
-The integration converts recognized API units to canonical native units (°C, m/s, hPa and mm), which Home Assistant then converts to the user's configured unit system. Unknown or malformed units produce unavailable measurements instead of mislabeled values. Missing, null, invalid, stale, or explicitly absent observations are unavailable. The client does not expose station battery fields because the standard REST API has not confirmed them.
+The integration converts recognized API units to canonical native units (°C, m/s, hPa and mm), which Home Assistant then converts to the user's configured unit system. Unknown or malformed units produce unavailable measurements instead of mislabeled values. Missing, null, invalid, stale, or explicitly absent observations are unavailable. Battery fields are read from the existing `/api/v1/observations` response; no additional polling is performed. Battery voltage must be an integer from 1 to 65535 millivolts, and battery-low status must be an explicit Boolean. Unsupported values are unavailable. The integration does not claim that every WS1001 or WS1300 reports voltage, and does not estimate charge percentage or remaining battery life.
 
 ## Options
 
@@ -67,7 +67,7 @@ The integration issues only GET requests to `/api/v1/info`, `/api/v1/observation
 - **No discovery:** ensure Home Assistant's Zeroconf integration is enabled and multicast DNS can cross the network segment. Otherwise use manual setup.
 - **Cannot connect:** verify the gateway address, port, and that Home Assistant can reach the gateway's local HTTP service.
 - **No weather values:** check that the station is paired and that `/api/v1/observations` reports `has_weather: true` with a recent timestamp.
-- **Wind direction seems wrong:** firmware 0.8.34 has a known decoding/reporting issue. The integration does not substitute its own value; check for an upstream firmware correction.
+- **Wind direction seems wrong:** firmware 0.8.34 has a known decoding/reporting issue. Firmware 0.9.x corrects this behavior. The integration does not substitute its own value; check the reported `wind_dir_deg` and `wind_dir_cardinal` fields on the gateway.
 - **Units show unavailable:** check the gateway's `units` fields for valid supported units.
 
 ## Reporting issues

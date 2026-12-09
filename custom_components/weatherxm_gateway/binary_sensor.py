@@ -12,7 +12,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import GatewayConfigEntry
-from .entity import DiagnosticCoordinatorEntity
+from .api import battery_low
+from .entity import DiagnosticCoordinatorEntity, WeatherCoordinatorEntity
 
 DESCRIPTIONS = (
     BinarySensorEntityDescription(
@@ -64,7 +65,29 @@ async def async_setup_entry(
         for description in DESCRIPTIONS
         if binary_sensor_available(description.key, info, status)
     ]
+    entities.append(StationBatteryLowBinarySensor(entry, entry.runtime_data.weather))
     async_add_entities(entities)
+
+
+class StationBatteryLowBinarySensor(WeatherCoordinatorEntity, BinarySensorEntity):
+    """The station's independent low-battery warning flag."""
+
+    entity_description = BinarySensorEntityDescription(
+        key="station_battery_low",
+        translation_key="station_battery_low",
+        device_class=BinarySensorDeviceClass.BATTERY,
+        entity_registry_enabled_default=True,
+    )
+
+    def __init__(self, entry: GatewayConfigEntry, coordinator) -> None:
+        super().__init__(coordinator, entry)
+        self._attr_unique_id = f"{entry.unique_id}_station_battery_low"
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return only an explicitly reported Boolean value."""
+        return battery_low(self.coordinator.data)
 
 
 class GatewayBinarySensor(DiagnosticCoordinatorEntity, BinarySensorEntity):

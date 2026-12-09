@@ -11,6 +11,8 @@ from custom_components.weatherxm_gateway.api import (
     GatewayApi,
     GatewayConnectionError,
     GatewayInvalidResponse,
+    battery_low,
+    battery_voltage,
     gateway_id,
     normalize_observations,
     observation_is_current,
@@ -20,7 +22,7 @@ from custom_components.weatherxm_gateway.api import (
 
 @pytest.mark.parametrize(
     ("direction", "expected"),
-    [(0, 0), (151, 151), (359, 359), (None, None)],
+    [(0, 0), (151, 151), (353, 353), (359, 359), (None, None)],
 )
 def test_wind_direction_values(direction: int | None, expected: int | None) -> None:
     """Keep north valid and preserve valid angles without guessing."""
@@ -37,6 +39,79 @@ def test_wind_direction_missing_or_null(missing: None | str) -> None:
     if missing is None:
         payload["wind_dir_deg"] = None
     assert normalize_observations(payload)["wind_dir_deg"] is None
+
+
+def test_wind_direction_does_not_infer_from_cardinal_text() -> None:
+    """A blank cardinal or missing degree value never creates a false north."""
+    assert (
+        normalize_observations(
+            {"has_weather": True, "wind_dir_deg": 353, "wind_dir_cardinal": ""}
+        )["wind_dir_deg"]
+        == 353
+    )
+    assert (
+        normalize_observations(
+            {"has_weather": True, "wind_dir_deg": None, "wind_dir_cardinal": "N"}
+        )["wind_dir_deg"]
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (2900, 2.9),
+        (3050, 3.05),
+        (None, None),
+        (0, None),
+        (-1, None),
+        ("2900", None),
+        (True, None),
+        (65536, None),
+        (2900.5, None),
+    ],
+)
+def test_battery_voltage_validation(value: object, expected: float | None) -> None:
+    """Only supported uint16 millivolt values become volts."""
+    payload = {"has_weather": True, "battery_mv": value}
+    normalized = normalize_observations(payload)
+    assert battery_voltage(normalized) == expected
+
+
+def test_battery_voltage_missing_and_low_status_are_independent() -> None:
+    """Missing fields stay unknown and one reading never invalidates the other."""
+    no_voltage = normalize_observations({"has_weather": True, "battery_low": True})
+    assert battery_voltage(no_voltage) is None
+    assert battery_low(no_voltage) is True
+    voltage_only = normalize_observations({"has_weather": True, "battery_mv": 2900})
+    assert battery_voltage(voltage_only) == 2.9
+    assert battery_low(voltage_only) is None
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [(True, True), (False, False), (None, None), ("false", None), (0, None), (1, None)],
+)
+def test_battery_low_requires_explicit_boolean(
+    value: object, expected: bool | None
+) -> None:
+    """Only true Boolean API values define the warning state."""
+    assert (
+        battery_low(normalize_observations({"has_weather": True, "battery_low": value}))
+        is expected
+    )
+
+
+def test_battery_fields_follow_observation_freshness_and_older_firmware() -> None:
+    """Old firmware and non-current observations yield unknown battery values."""
+    old_firmware = normalize_observations({"has_weather": True})
+    assert battery_voltage(old_firmware) is None
+    assert battery_low(old_firmware) is None
+    stale = normalize_observations(
+        {"has_weather": False, "battery_mv": 2900, "battery_low": False}
+    )
+    assert battery_voltage(stale) is None
+    assert battery_low(stale) is None
 
 
 def test_units_are_converted_from_reported_metadata() -> None:

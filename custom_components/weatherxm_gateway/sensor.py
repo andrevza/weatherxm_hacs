@@ -18,6 +18,7 @@ from homeassistant.const import (
     PERCENTAGE,
     UV_INDEX,
     EntityCategory,
+    UnitOfElectricPotential,
     UnitOfFrequency,
     UnitOfInformation,
     UnitOfIrradiance,
@@ -32,7 +33,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import GatewayConfigEntry
-from .api import observation_value
+from .api import battery_voltage, observation_value
 from .entity import DiagnosticCoordinatorEntity, WeatherCoordinatorEntity
 
 
@@ -340,6 +341,7 @@ async def async_setup_entry(
         WeatherSensor(runtime.weather, entry, description)
         for description in WEATHER_SENSORS
     ]
+    entities.append(StationBatteryVoltageSensor(runtime.weather, entry))
     for description in DIAGNOSTIC_SENSORS:
         if _diagnostic_available(runtime.diagnostics.data, description):
             entities.append(
@@ -434,6 +436,30 @@ class WeatherSensor(WeatherCoordinatorEntity, SensorEntity):
     def native_value(self) -> float | None:
         """Return a value only for a current valid observation."""
         return observation_value(self.coordinator.data, self.entity_description.field)
+
+
+class StationBatteryVoltageSensor(WeatherCoordinatorEntity, SensorEntity):
+    """Fresh station battery voltage from the observation endpoint."""
+
+    entity_description = SensorEntityDescription(
+        key="station_battery_voltage",
+        translation_key="station_battery_voltage",
+        device_class=SensorDeviceClass.VOLTAGE,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=True,
+        suggested_display_precision=2,
+    )
+
+    def __init__(self, coordinator, entry: GatewayConfigEntry) -> None:
+        super().__init__(coordinator, entry)
+        self._attr_unique_id = f"{entry.unique_id}_station_battery_voltage"
+
+    @property
+    def native_value(self) -> float | None:
+        """Convert validated millivolts to volts without inventing a fallback."""
+        return battery_voltage(self.coordinator.data)
 
 
 class DiagnosticSensor(DiagnosticCoordinatorEntity, SensorEntity):

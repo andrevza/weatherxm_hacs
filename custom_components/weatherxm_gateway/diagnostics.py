@@ -110,6 +110,8 @@ OBSERVATION_FIELDS = (
     "precip_cml",
     "uv",
     "irradiance",
+    "battery_mv",
+    "battery_low",
 )
 SD_STATUS_REASONS = {
     "mounted",

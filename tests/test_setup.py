@@ -49,6 +49,8 @@ async def test_entry_unload_reload_and_stable_entity_ids(
         "wind_speed": 0.0,
         "wind_gust": 1.0,
         "wind_dir_deg": 0.0,
+        "battery_mv": 2900,
+        "battery_low": False,
         "precip_rate": 0.0,
         "precip_daily": 0.0,
         "precip_24h": 0.0,
@@ -114,6 +116,16 @@ async def test_entry_unload_reload_and_stable_entity_ids(
             item.unique_id == "WXM-LIFECYCLE_weather"
             for item in registry.entities.values()
         )
+        assert any(
+            item.unique_id == "WXM-LIFECYCLE_station_battery_voltage"
+            and item.disabled_by is None
+            for item in registry.entities.values()
+        )
+        assert any(
+            item.unique_id == "WXM-LIFECYCLE_station_battery_low"
+            and item.disabled_by is None
+            for item in registry.entities.values()
+        )
         timestamp_entity = next(
             item
             for item in registry.entities.values()
@@ -160,6 +172,14 @@ async def test_entry_unload_reload_and_stable_entity_ids(
         assert hass.states.get(timestamp_entity.entity_id) is not None
         weather_state = next(state for state in hass.states.async_all("weather"))
         assert weather_state.attributes["wind_bearing"] == 0
+        assert (
+            hass.states.get("sensor.test_gateway_station_battery_voltage").state
+            == "2.9"
+        )
+        assert (
+            hass.states.get("binary_sensor.test_gateway_station_battery_low").state
+            == "off"
+        )
         assert weather_state.attributes.get("condition") is None
         assert "forecast" not in weather_state.attributes
         hass.config_entries.async_update_entry(

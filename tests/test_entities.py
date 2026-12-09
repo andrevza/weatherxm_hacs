@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import pytest
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
+from homeassistant.const import EntityCategory, UnitOfElectricPotential
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.weatherxm_gateway.binary_sensor import (
+    StationBatteryLowBinarySensor,
     binary_sensor_available,
     binary_sensor_value,
 )
@@ -16,6 +19,7 @@ from custom_components.weatherxm_gateway.sensor import (
     DIAGNOSTIC_SENSORS,
     WEATHER_SENSORS,
     DiagnosticDescription,
+    StationBatteryVoltageSensor,
     _diagnostic_available,
     diagnostic_native_value,
 )
@@ -37,6 +41,20 @@ def test_zero_wind_direction_is_a_valid_measurement() -> None:
     direction = next(item for item in WEATHER_SENSORS if item.key == "wind_direction")
     assert direction.state_class == SensorStateClass.MEASUREMENT_ANGLE
     assert direction.native_unit_of_measurement == "°"
+
+
+def test_battery_entity_metadata_and_default_enablement() -> None:
+    """Battery measurements are diagnostic entities enabled on first setup."""
+    voltage = StationBatteryVoltageSensor.entity_description
+    assert voltage.device_class == SensorDeviceClass.VOLTAGE
+    assert voltage.native_unit_of_measurement == UnitOfElectricPotential.VOLT
+    assert voltage.state_class == SensorStateClass.MEASUREMENT
+    assert voltage.entity_category == EntityCategory.DIAGNOSTIC
+    assert voltage.suggested_display_precision == 2
+    assert voltage.entity_registry_enabled_default is True
+    low = StationBatteryLowBinarySensor
+    assert low.entity_description.device_class == BinarySensorDeviceClass.BATTERY
+    assert low.entity_description.entity_registry_enabled_default is True
 
 
 def test_packet_reception_uses_verified_field_only() -> None:

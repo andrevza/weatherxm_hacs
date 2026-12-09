@@ -172,6 +172,20 @@ def normalize_observations(
     for key in ("wind_speed", "wind_gust"):
         source[key] = _bounded(source[key], 0, 200)
     source["wind_dir_deg"] = _bounded(source["wind_dir_deg"], 0, 360)
+    # Battery values are independent measurements. Firmware reports voltage as
+    # uint16 millivolts; zero is its unsupported/unavailable sentinel.
+    if "battery_mv" in raw:
+        battery_mv = raw["battery_mv"]
+        source["battery_mv"] = (
+            battery_mv
+            if isinstance(battery_mv, int)
+            and not isinstance(battery_mv, bool)
+            and 0 < battery_mv <= 65535
+            else None
+        )
+    if "battery_low" in raw:
+        battery_low = raw["battery_low"]
+        source["battery_low"] = battery_low if isinstance(battery_low, bool) else None
     for key in (
         "precip_rate",
         "precip_daily",
@@ -191,6 +205,28 @@ def normalize_observations(
         else None
     )
     return source
+
+
+def battery_voltage(data: dict[str, Any] | None) -> float | None:
+    """Return a valid reported station voltage in volts."""
+    if not data or data.get("has_weather") is not True:
+        return None
+    millivolts = data.get("battery_mv")
+    if (
+        isinstance(millivolts, bool)
+        or not isinstance(millivolts, int)
+        or not 0 < millivolts <= 65535
+    ):
+        return None
+    return millivolts / 1000
+
+
+def battery_low(data: dict[str, Any] | None) -> bool | None:
+    """Return the independently reported low-battery flag, if valid."""
+    if not data or data.get("has_weather") is not True:
+        return None
+    value = data.get("battery_low")
+    return value if isinstance(value, bool) else None
 
 
 def observation_is_current(data: dict[str, Any], *, now: float, max_age: float) -> bool:

@@ -76,7 +76,8 @@
       "sd_capacity": {"name": "SD card capacity"},
       "sd_filesystem": {"name": "SD card filesystem"},
       "sd_status_reason": {"name": "SD card status reason"},
-      "observation_timestamp": {"name": "Latest observation"}
+      "observation_timestamp": {"name": "Latest observation"},
+      "station_battery_voltage": {"name": "Station battery voltage"}
     },
     "binary_sensor": {
       "wifi_connected": {"name": "Wi-Fi connected"},
@@ -86,7 +87,8 @@
       "uplink_active": {"name": "Weather uplink active"},
       "sd_present": {"name": "SD card present"},
       "sd_mounted": {"name": "SD card mounted"},
-      "sd_unusable": {"name": "SD card unusable"}
+      "sd_unusable": {"name": "SD card unusable"},
+      "station_battery_low": {"name": "Station battery low"}
     },
     "weather": {
       "current": {"name": "Weather"}
